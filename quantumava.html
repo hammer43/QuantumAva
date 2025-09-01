@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quantum Avatar — v3 Warp3 (Stronger, With Demo Mode)</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f0f23;color:#fff;padding:20px}
+  .container{max-width:1200px;margin:0 auto}
+  h1{font-size:1.9rem;text-align:center;margin-bottom:6px;
+     background:linear-gradient(135deg,#7aa2ff,#f093fb);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .subtitle{text-align:center;opacity:.85;margin-bottom:16px}
+  .controls,.panel{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .btn{cursor:pointer;border:0;border-radius:10px;padding:9px 14px;font-weight:700;background:linear-gradient(135deg,#667eea,#f093fb);color:#fff}
+  input[type=file]{display:none}
+  .note{opacity:.75}
+  .grid{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+  .slider{display:flex;align-items:center;gap:8px}
+  input[type=range]{flex:1;height:6px;background:rgba(255,255,255,.12);border-radius:3px;-webkit-appearance:none;appearance:none}
+  input[type=range]::-webkit-slider-thumb{width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,#667eea,#f093fb);-webkit-appearance:none;appearance:none}
+  .val{min-width:44px;text-align:right;color:#f093fb;font-weight:800;font-family:ui-monospace,monospace}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px}
+  .panel h2{font-size:1.05rem;margin-bottom:6px}
+  .canvas-wrap{position:relative;background:#0a0a1a;border-radius:12px;padding:8px}
+  canvas{display:block;border-radius:10px;max-width:100%;height:auto}
+  .help{background:rgba(254,202,87,.1);border:1px solid rgba(254,202,87,.3);padding:8px;border-radius:10px;text-align:center;margin-top:8px}
+  .toggle{display:flex;align-items:center;gap:8px;margin-left:auto}
+  .kp{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;background:rgba(0,0,0,.35);border-radius:12px;padding:10px;margin-top:8px}
+  .kp div{font-size:.9rem;opacity:.95}
+  .lm-dot{position:absolute;width:12px;height:12px;border-radius:50%;background:#f093fb;border:2px solid #fff;cursor:grab;transform:translate(-50%,-50%);}
+  .lm-label{position:absolute;transform:translate(-50%,-160%);font-size:.7rem;background:rgba(0,0,0,.55);padding:2px 6px;border-radius:6px}
+  .pulse{animation:pulse 1s infinite alternate}
+  @keyframes pulse { from{box-shadow:0 0 0 rgba(240,147,251,0.0)} to{box-shadow:0 0 14px rgba(240,147,251,0.6)} }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Quantum Avatar — v3 Warp3</h1>
+  <p class="subtitle">Bigger regions · Stronger warps · Debug overlay by default · Optional Demo Mode</p>
+
+  <div class="controls">
+    <div class="row">
+      <input id="photo" type="file" accept="image/*"/>
+      <button class="btn" onclick="document.getElementById('photo').click()">📷 Upload Photo</button>
+      <span id="fileNote" class="note">No file selected</span>
+      <label class="toggle"><input type="checkbox" id="alignMode"> Align Landmarks</label>
+      <label class="toggle"><input type="checkbox" id="debug" checked> Debug Regions</label>
+      <label class="toggle"><input type="checkbox" id="demo"> Demo Mode (auto animate)</label>
+    </div>
+    <div class="grid">
+      <div>
+        <div class="slider"><label style="width:160px">Expression Intensity</label><input id="intensity" type="range" min="0" max="100" value="100"><span id="intensityVal" class="val">100%</span></div>
+        <div class="slider"><label style="width:160px">Mouth Smile Curve</label><input id="smile" type="range" min="-200" max="200" value="120"><span id="smileVal" class="val">1.20</span></div>
+        <div class="slider"><label style="width:160px">Eye Openness</label><input id="eyeOpen" type="range" min="40" max="220" value="160"><span id="eyeVal" class="val">1.60</span></div>
+      </div>
+      <div>
+        <div class="slider"><label style="width:160px">Brow Raise</label><input id="browRaise" type="range" min="-120" max="180" value="80"><span id="browVal" class="val">80</span></div>
+        <div class="slider"><label style="width:160px">Nose Flare</label><input id="noseFlare" type="range" min="-120" max="180" value="90"><span id="noseVal" class="val">90</span></div>
+        <div class="slider"><label style="width:160px">Cheek Lift</label><input id="cheekLift" type="range" min="-80" max="150" value="60"><span id="cheekVal" class="val">60</span></div>
+      </div>
+    </div>
+    <div class="help pulse">Tip: If only eyes move, toggle <b>Align Landmarks</b> and drag the <b>mouth corners, brows, nose</b> onto your face. Keep <b>Debug Regions</b> on to verify coverage.</div>
+  </div>
+
+  <div class="cols">
+    <div class="panel">
+      <h2>Original</h2>
+      <div class="canvas-wrap">
+        <canvas id="orig" width="480" height="600"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Warped (Deformed)</h2>
+      <div class="canvas-wrap" id="warpWrap" style="position:relative">
+        <canvas id="warp" width="480" height="600"></canvas>
+      </div>
+      <div class="kp">
+        <div>✅ Mouth: strong arc warp (±60px)</div>
+        <div>✅ Brows: lift band up to ±50px + highlight</div>
+        <div>✅ Nose: flare width up to 1.8×</div>
+        <div>✅ Cheeks: lift ±40px + brighten</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const orig = document.getElementById('orig');
+const warp = document.getElementById('warp');
+const octx = orig.getContext('2d');
+const wctx = warp.getContext('2d');
+const wrap = document.getElementById('warpWrap');
+const fileNote = document.getElementById('fileNote');
+
+const intensityEl = document.getElementById('intensity');
+const smileEl = document.getElementById('smile');
+const eyeOpenEl = document.getElementById('eyeOpen');
+const browRaiseEl = document.getElementById('browRaise');
+const noseFlareEl = document.getElementById('noseFlare');
+const cheekLiftEl = document.getElementById('cheekLift');
+const alignModeEl = document.getElementById('alignMode');
+const debugEl = document.getElementById('debug');
+const demoEl = document.getElementById('demo');
+
+let img=null;
+
+const setVal=(id, text)=> document.getElementById(id).textContent=text;
+function updateVals(){
+  setVal('intensityVal', intensityEl.value+'%');
+  setVal('smileVal', (smileEl.value/100).toFixed(2));
+  setVal('eyeVal', (eyeOpenEl.value/100).toFixed(2));
+  setVal('browVal', browRaiseEl.value);
+  setVal('noseVal', noseFlareEl.value);
+  setVal('cheekVal', cheekLiftEl.value);
+}
+
+// landmarks defaults — widened boxes so movement is visible even if not perfectly placed
+const def = [
+  {id:'leftEye',  x:0.34, y:0.37},
+  {id:'rightEye', x:0.66, y:0.37},
+  {id:'leftBrow',  x:0.34, y:0.29},
+  {id:'rightBrow', x:0.66, y:0.29},
+  {id:'nose',     x:0.50, y:0.54},
+  {id:'leftLip',  x:0.36, y:0.69},
+  {id:'rightLip', x:0.64, y:0.69},
+  {id:'leftCheek',  x:0.26, y:0.56},
+  {id:'rightCheek', x:0.74, y:0.56}
+];
+let lm={};
+function initLM(){
+  lm={}; const w=warp.width, h=warp.height;
+  def.forEach(d=> lm[d.id]={x:Math.round(d.x*w), y:Math.round(d.y*h)} );
+  renderLM();
+}
+function renderLM(){
+  [...wrap.querySelectorAll('.lm-dot,.lm-label')].forEach(n=>n.remove());
+  if(!alignModeEl.checked) return;
+  Object.keys(lm).forEach(id=>{
+    const p=lm[id];
+    const dot=document.createElement('div'); dot.className='lm-dot'; dot.style.left=p.x+'px'; dot.style.top=p.y+'px'; dot.dataset.id=id;
+    const lab=document.createElement('div'); lab.className='lm-label'; lab.textContent=id; lab.style.left=p.x+'px'; lab.style.top=p.y+'px';
+    wrap.appendChild(dot); wrap.appendChild(lab);
+    makeDrag(dot, lab);
+  });
+}
+function makeDrag(dot, lab){
+  let dragging=false, ox=0, oy=0;
+  dot.addEventListener('pointerdown', e=>{ dragging=true; dot.setPointerCapture(e.pointerId); ox=e.clientX-parseFloat(dot.style.left); oy=e.clientY-parseFloat(dot.style.top); });
+  dot.addEventListener('pointermove', e=>{
+    if(!dragging) return;
+    let x=Math.round(e.clientX-ox), y=Math.round(e.clientY-oy);
+    x=Math.max(0,Math.min(warp.width, x)); y=Math.max(0,Math.min(warp.height, y));
+    dot.style.left=x+'px'; dot.style.top=y+'px'; lab.style.left=x+'px'; lab.style.top=y+'px';
+    const id=dot.dataset.id; lm[id].x=x; lm[id].y=y;
+    draw();
+  });
+  dot.addEventListener('pointerup', ()=> dragging=false);
+}
+
+// upload
+document.getElementById('photo').addEventListener('change',(e)=>{
+  const file=e.target.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=(ev)=>{
+    const im=new Image();
+    im.onload=()=>{ img=im; fileNote.textContent=file.name; draw(); initLM(); };
+    im.src=ev.target.result;
+  }; r.readAsDataURL(file);
+});
+
+['input','change'].forEach(evt=>{
+  [intensityEl,smileEl,eyeOpenEl,browRaiseEl,noseFlareEl,cheekLiftEl,alignModeEl,debugEl,demoEl].forEach(el=>{
+    el.addEventListener(evt, ()=>{ updateVals(); renderLM(); draw(); });
+  });
+});
+updateVals();
+initLM();
+
+function fitAndDrawBase(){
+  wctx.clearRect(0,0,warp.width,warp.height);
+  octx.clearRect(0,0,orig.width,orig.height);
+  if(!img) return;
+  const iw=img.width, ih=img.height, cw=orig.width, ch=orig.height;
+  const s=Math.max(cw/iw, ch/ih), dx=(cw-iw*s)/2, dy=(ch-ih*s)/2;
+  octx.drawImage(img,0,0,iw,ih, dx,dy, iw*s, ih*s);
+  wctx.drawImage(img,0,0,iw,ih, dx,dy, iw*s, ih*s);
+}
+
+function draw(){
+  fitAndDrawBase();
+  if(!img) return;
+  const I=intensityEl.value/100;
+  const smile = (smileEl.value/100)*I;
+  const eyeScale = (eyeOpenEl.value/100);
+  const brow = (parseFloat(browRaiseEl.value))*I;
+  const nose = (parseFloat(noseFlareEl.value))*I;
+  const cheek = (parseFloat(cheekLiftEl.value))*I;
+
+  const R = regions();
+
+  if(debugEl.checked){
+    wctx.save();
+    wctx.strokeStyle='rgba(255,0,0,.7)'; wctx.lineWidth=2;
+    R.forEach(r=> wctx.strokeRect(r.x, r.y, r.w, r.h) );
+    wctx.restore();
+  }
+
+  mouthWarp(R[0], smile);
+  eyeWarp(R[1], eyeScale);
+  eyeWarp(R[2], eyeScale);
+  browWarp(R[3], brow);
+  browWarp(R[4], brow);
+  noseWarp(R[5], nose);
+  cheekWarp(R[6], cheek);
+  cheekWarp(R[7], cheek);
+}
+
+function regions(){
+  const lx=lm.leftLip.x, rx=lm.rightLip.x, my=(lm.leftLip.y+lm.rightLip.y)/2;
+  let mw=Math.max(60, rx-lx); // ensure wider region
+  let mh=Math.max(40, mw*0.40);
+  let mouth={x:Math.round(lx - mw*0.05), y:Math.round(my-mh/2), w:Math.round(mw*1.10), h:Math.round(mh)};
+
+  const eyeW=120, eyeH=56;
+  const leye={x:Math.round(lm.leftEye.x-eyeW/2), y:Math.round(lm.leftEye.y-eyeH/2), w:eyeW, h:eyeH};
+  const reye={x:Math.round(lm.rightEye.x-eyeW/2), y:Math.round(lm.rightEye.y-eyeH/2), w:eyeW, h:eyeH};
+
+  const browW=160, browH=44;
+  const lbrow={x:Math.round(lm.leftBrow.x-browW/2), y:Math.round(lm.leftBrow.y-browH/2), w:browW, h:browH};
+  const rbrow={x:Math.round(lm.rightBrow.x-browW/2), y:Math.round(lm.rightBrow.y-browH/2), w:browW, h:browH};
+
+  const noseW=120, noseH=100;
+  const nose={x:Math.round(lm.nose.x-noseW/2), y:Math.round(lm.nose.y-noseH/2), w:noseW, h:noseH};
+
+  const cW=150, cH=110;
+  const lcheek={x:Math.round(lm.leftCheek.x-cW/2), y:Math.round(lm.leftCheek.y-cH/2), w:cW, h:cH};
+  const rcheek={x:Math.round(lm.rightCheek.x-cW/2), y:Math.round(lm.rightCheek.y-cH/2), w:cW, h:cH};
+
+  return [mouth, leye, reye, lbrow, rbrow, nose, lcheek, rcheek].map(r=> clampRect(r, warp.width, warp.height));
+}
+
+function clampRect(r, W, H){
+  const x=Math.max(0, Math.min(W-1, r.x));
+  const y=Math.max(0, Math.min(H-1, r.y));
+  const w=Math.max(1, Math.min(W-x, r.w));
+  const h=Math.max(1, Math.min(H-y, r.h));
+  return {x,y,w,h};
+}
+
+function mouthWarp(r, curve){
+  const steps=44;
+  for(let i=0;i<steps;i++){
+    const y=r.y + Math.floor(i*(r.h/steps));
+    const next=r.y + Math.floor((i+1)*(r.h/steps));
+    const h=Math.max(1, next-y);
+    const t=((i+0.5)/steps)*2-1;
+    const off = curve * (1-Math.abs(t)) * 60; // stronger
+    wctx.drawImage(orig, r.x, y, r.w, h, r.x, Math.round(y+off), r.w, h);
+  }
+  // lip line visualization (optional subtle)
+  wctx.save(); wctx.globalAlpha=.18; wctx.strokeStyle='rgba(255,120,120,.9)'; wctx.lineWidth=2;
+  wctx.beginPath(); wctx.moveTo(r.x, r.y+r.h/2);
+  wctx.quadraticCurveTo(r.x+r.w/2, r.y+r.h/2 + curve*40, r.x+r.w, r.y+r.h/2); wctx.stroke(); wctx.restore();
+}
+
+function eyeWarp(r, scale){
+  const steps=32;
+  for(let i=0;i<steps;i++){
+    const y=r.y + Math.floor(i*(r.h/steps));
+    const next=r.y + Math.floor((i+1)*(r.h/steps));
+    const h=Math.max(1, next-y);
+    const dy=((y+next)/2 - (r.y+r.h/2))/(r.h/2);
+    const local = 1 + (scale-1) * (1-Math.abs(dy));
+    const dstH = Math.max(1, Math.floor(h*local));
+    const yDst = Math.round((r.y+r.h/2) + ( ( (y+next)/2 - (r.y+r.h/2) ) * local ) - dstH/2 + h/2);
+    wctx.drawImage(orig, r.x, y, r.w, h, r.x, yDst, r.w, dstH);
+  }
+}
+
+function browWarp(r, raise){
+  const steps=24;
+  for(let i=0;i<steps;i++){
+    const y=r.y + Math.floor(i*(r.h/steps));
+    const next=r.y + Math.floor((i+1)*(r.h/steps));
+    const h=Math.max(1, next-y);
+    const t=i/(steps-1);
+    const off = raise * (1-Math.abs(t*2-1));
+    wctx.drawImage(orig, r.x, y, r.w, h, r.x, Math.round(y-off), r.w, h);
+  }
+  // highlight band
+  wctx.save(); wctx.globalCompositeOperation='lighter'; wctx.globalAlpha=.2 + Math.max(0,raise)/180 * .3;
+  wctx.fillStyle='rgba(255,255,255,1)'; wctx.fillRect(r.x, r.y+3, r.w, 3); wctx.restore();
+}
+
+function noseWarp(r, flare){
+  const steps=32;
+  for(let i=0;i<steps;i++){
+    const y=r.y + Math.floor(i*(r.h/steps));
+    const next=r.y + Math.floor((i+1)*(r.h/steps));
+    const h=Math.max(1, next-y);
+    const dy=((y+next)/2 - (r.y+r.h/2))/(r.h/2);
+    const local = 1 + (flare/60) * (1-Math.abs(dy)); // stronger
+    const dstW = Math.max(1, Math.floor(r.w*local));
+    const xDst = Math.round(r.x + r.w/2 - dstW/2);
+    wctx.drawImage(orig, r.x, y, r.w, h, xDst, y, dstW, h);
+  }
+}
+
+function cheekWarp(r, lift){
+  const steps=28;
+  for(let i=0;i<steps;i++){
+    const y=r.y + Math.floor(i*(r.h/steps));
+    const next=r.y + Math.floor((i+1)*(r.h/steps));
+    const h=Math.max(1, next-y);
+    const t=i/(steps-1);
+    const off = Math.round(lift * (1-Math.abs(t*2-1)));
+    wctx.drawImage(orig, r.x, y, r.w, h, r.x, y-off, r.w, h);
+  }
+  // brighten
+  wctx.save();
+  wctx.globalCompositeOperation='soft-light';
+  const grd=wctx.createRadialGradient(r.x+r.w/2, r.y+r.h/2, Math.min(r.w,r.h)*0.2, r.x+r.w/2, r.y+r.h/2, Math.min(r.w,r.h)*0.7);
+  grd.addColorStop(0,'rgba(255,200,200,.25)'); grd.addColorStop(1,'rgba(255,200,200,0)');
+  wctx.fillStyle=grd; wctx.fillRect(r.x, r.y, r.w, r.h);
+  wctx.restore();
+}
+
+// DEMO MODE: oscillate sliders for obvious movement
+let demoT=0;
+function tickDemo(){
+  if(!demoEl.checked){ requestAnimationFrame(tickDemo); return; }
+  demoT += 0.05;
+  smileEl.value = Math.round(100*Math.sin(demoT));
+  eyeOpenEl.value = Math.round(140 + 60*Math.sin(demoT*1.2));
+  browRaiseEl.value = Math.round(60 + 60*Math.sin(demoT*0.9));
+  noseFlareEl.value = Math.round(70 + 70*Math.sin(demoT*1.1));
+  cheekLiftEl.value = Math.round(50 + 40*Math.sin(demoT*0.8));
+  updateVals(); draw(); requestAnimationFrame(tickDemo);
+}
+requestAnimationFrame(tickDemo);
+
+function fitAndDrawBase(){
+  wctx.clearRect(0,0,warp.width,warp.height);
+  octx.clearRect(0,0,orig.width,orig.height);
+  if(!img) return;
+  const iw=img.width, ih=img.height, cw=orig.width, ch=orig.height;
+  const s=Math.max(cw/iw, ch/ih), dx=(cw-iw*s)/2, dy=(ch-ih*s)/2;
+  octx.drawImage(img,0,0,iw,ih, dx,dy, iw*s, ih*s);
+  wctx.drawImage(img,0,0,iw,ih, dx,dy, iw*s, ih*s);
+}
+
+function draw(){ fitAndDrawBase(); if(!img) return; const R=regions();
+  const I=intensityEl.value/100;
+  const smile=(smileEl.value/100)*I, eyeScale=(eyeOpenEl.value/100), brow=(browRaiseEl.value*I), nose=(noseFlareEl.value*I), cheek=(cheekLiftEl.value*I);
+  if(debugEl.checked){ wctx.save(); wctx.strokeStyle='rgba(255,0,0,.7)'; wctx.lineWidth=2; R.forEach(r=> wctx.strokeRect(r.x,r.y,r.w,r.h)); wctx.restore(); }
+  mouthWarp(R[0], smile); eyeWarp(R[1], eyeScale); eyeWarp(R[2], eyeScale);
+  browWarp(R[3], brow); browWarp(R[4], brow);
+  noseWarp(R[5], nose); cheekWarp(R[6], cheek); cheekWarp(R[7], cheek);
+}
+
+// Initialize
+initLM(); updateVals(); draw();
+</script>
+</body>
+</html>
